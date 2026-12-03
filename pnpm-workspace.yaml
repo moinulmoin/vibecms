@@ -25,6 +25,11 @@ onlyBuiltDependencies:
 
 overrides:
   "@cloudflare/vite-plugin": "1.47.0"
+  # GHSA-37g9-w4hg-h9qr: remove these ws overrides when the Cloudflare toolchain
+  # resolves to a stable Vite plugin and Miniflare versions that pin ws >=8.23.0.
+  "@cloudflare/vite-plugin@1.47.0>ws": "8.23.1"
+  "miniflare@4.20260722.0>ws": "8.23.1"
+  "miniflare@5.20260820.0-alpha>ws": "8.23.1"
   esbuild: "0.28.1"
   http-cache-semantics: "4.3.0"
   seroval: "1.6.8"
