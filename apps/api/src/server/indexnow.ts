@@ -11,11 +11,18 @@ import { getSitePublicBaseUrl, postPublicUrl } from '@/server/site-public-url'
  * off unless the Worker setting `INDEXNOW_KEY` holds a valid key. The public
  * Worker serves that key at `<blog base>/<key>.txt`; after a publish or archive
  * changes what readers see, one POST names the post's public URL(s). The ping
- * runs after the response, times out quickly, is never retried, and never
- * fails the mutation that triggered it.
+ * runs after the response, times out quickly, and never fails the mutation
+ * that triggered it. A 429, a 5xx or a network failure gets exactly one retry
+ * after a short wait (the engine's Retry-After within bounds); every rejection
+ * is logged with its status and the start of the engine's reply.
  */
 const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
 const INDEXNOW_TIMEOUT_MS = 4_000
+const INDEXNOW_RETRY_DELAY_MS = 10_000
+const INDEXNOW_RETRY_MIN_MS = 2_000
+const INDEXNOW_RETRY_MAX_MS = 15_000
+const INDEXNOW_LOG_BODY_CHARS = 300
+const INDEXNOW_USER_AGENT = 'VibeCMS-IndexNow/1.0 (+https://vibecms.dev)'
 
 /** What was live before a publish or archive; null = IndexNow off or the read failed, so nothing is sent. */
 export type LiveSnapshot = { live: PostVersion | null } | null
@@ -57,14 +64,64 @@ async function submitLiveChange(db: D1Database, key: string, siteId: string, pos
   if (!base?.startsWith('https://')) return
   const slugs = new Set([before?.slug, after?.slug].filter((slug): slug is string => Boolean(slug)))
   const urlList = [...slugs].map((slug) => postPublicUrl(base, { status: 'published', slug })!)
-  const response = await fetch(INDEXNOW_ENDPOINT, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ host: new URL(base).hostname, key, keyLocation: `${base}/${key}.txt`, urlList }),
-    signal: AbortSignal.timeout(INDEXNOW_TIMEOUT_MS),
-  })
-  await response.body?.cancel()
-  log(response.ok ? 'info' : 'warn', 'indexnow_submitted', { siteId, postId, status: response.status, urls: urlList.length })
+  const body = JSON.stringify({ host: new URL(base).hostname, key, keyLocation: `${base}/${key}.txt`, urlList })
+  const fields = { siteId, postId, endpoint: new URL(INDEXNOW_ENDPOINT).hostname, urls: urlList.length }
+  const first = await sendOnce(body, key)
+  log(first.ok ? 'info' : 'warn', 'indexnow_submitted', { ...fields, attempt: 1, ...first.fields })
+  if (first.ok || first.retryAfterMs === null) return
+  await scheduler.wait(first.retryAfterMs)
+  const second = await sendOnce(body, key)
+  log(second.ok ? 'info' : 'warn', 'indexnow_submitted', { ...fields, attempt: 2, ...second.fields })
+}
+
+type Attempt = { ok: boolean; retryAfterMs: number | null; fields: Record<string, unknown> }
+
+async function sendOnce(body: string, key: string): Promise<Attempt> {
+  let response: Response
+  try {
+    response = await fetch(INDEXNOW_ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8', 'user-agent': INDEXNOW_USER_AGENT },
+      body,
+      signal: AbortSignal.timeout(INDEXNOW_TIMEOUT_MS),
+    })
+  } catch (error) {
+    return { ok: false, retryAfterMs: INDEXNOW_RETRY_DELAY_MS, fields: { error: error instanceof Error ? error.name : 'unknown' } }
+  }
+  if (response.ok) {
+    await response.body?.cancel()
+    return { ok: true, retryAfterMs: null, fields: { status: response.status } }
+  }
+  const reply = (await readStart(response).catch(() => '')).replaceAll(key, '[key]')
+  const retryable = response.status === 429 || response.status >= 500
+  return {
+    ok: false,
+    retryAfterMs: retryable ? retryDelay(response.headers.get('retry-after')) : null,
+    fields: { status: response.status, body: reply, retryAfter: response.headers.get('retry-after') },
+  }
+}
+
+async function readStart(response: Response): Promise<string> {
+  if (!response.body) return ''
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  try {
+    while (text.length < INDEXNOW_LOG_BODY_CHARS) {
+      const { done, value } = await reader.read()
+      if (done) break
+      text += decoder.decode(value, { stream: true })
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+  return text.slice(0, INDEXNOW_LOG_BODY_CHARS)
+}
+
+function retryDelay(header: string | null): number {
+  const seconds = header === null ? Number.NaN : Number(header)
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : INDEXNOW_RETRY_DELAY_MS
+  return Math.min(INDEXNOW_RETRY_MAX_MS, Math.max(INDEXNOW_RETRY_MIN_MS, ms))
 }
 
 /** After a publish or archive: tell IndexNow when the post's public page changed. */

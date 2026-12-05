@@ -402,8 +402,11 @@ the API Worker and the public Worker. The key is public by design: the public
 Worker serves it as `text/plain` at `/<key>.txt` on every blog host, and under
 the base path of a subpath blog. After a publish, a republish that changes the
 page, or an archive, the API sends one background POST naming the post's
-canonical URL (old and new URL on a slug change) and logs only the response
-status. It never retries and never delays or fails the publish. Paused and
+canonical URL (old and new URL on a slug change) and logs the response status
+(`indexnow_submitted`, with the first 300 characters of the engine's reply on a
+rejection). A 429, a 5xx or a network failure is retried once after the
+engine's `Retry-After` (2 to 15 seconds, 10 when absent); it never loops and
+never delays or fails the publish. Paused and
 suspended blogs, and blogs without a public https address, are skipped.
 Unset or invalid, nothing is served or sent.
 
