@@ -405,8 +405,10 @@ page, or an archive, the API sends one background POST naming the post's
 canonical URL (old and new URL on a slug change) and logs the response status
 (`indexnow_submitted`, with the first 300 characters of the engine's reply on a
 rejection). A 429, a 5xx or a network failure is retried once after the
-engine's `Retry-After` (2 to 15 seconds, 10 when absent); it never loops and
-never delays or fails the publish. Paused and
+engine's `Retry-After` (2 to 12 seconds, 10 when absent); if the retry is
+also a 429, the same submission goes once to `https://www.bing.com/indexnow`.
+At most three requests per change; it never loops and never delays or fails
+the publish. Paused and
 suspended blogs, and blogs without a public https address, are skipped.
 Unset or invalid, nothing is served or sent.
 
