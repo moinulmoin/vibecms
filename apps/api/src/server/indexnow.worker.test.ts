@@ -311,6 +311,14 @@ describe('IndexNow submissions', () => {
     expect(submissions.map((s) => s.url)).toEqual([INDEXNOW, INDEXNOW])
   })
 
+  it('redacts a key that straddles the logged length and waits the default for an unusable Retry-After', async () => {
+    const logs = captureLogs()
+    respond = async () => new Response('x'.repeat(290) + KEY, { status: 429, headers: { 'retry-after': ' ' } })
+    await publishedPost(sites.custom!.id, 'straddle-default')
+    expect(waits).toEqual([10_000])
+    expect(logs.join('\n')).not.toContain(KEY.slice(0, 10))
+  })
+
   it('does not retry a request the engine refuses as invalid', async () => {
     captureLogs()
     respond = async () => new Response('Unprocessable', { status: 422 })

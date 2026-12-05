@@ -98,22 +98,22 @@ async function sendOnce(endpoint: string, body: string, key: string): Promise<At
     await response.body?.cancel()
     return { ok: true, retryAfterMs: null, fields: { status: response.status } }
   }
-  const reply = (await readStart(response).catch(() => '')).replaceAll(key, '[key]')
+  const reply = (await readStart(response, key).catch(() => '')).replaceAll(key, '[key]').slice(0, INDEXNOW_LOG_BODY_CHARS)
   const retryable = response.status === 429 || response.status >= 500
   return {
     ok: false,
     retryAfterMs: retryable ? retryDelay(response.headers.get('retry-after')) : null,
-    fields: { status: response.status, body: reply, retryAfter: response.headers.get('retry-after') },
+    fields: { status: response.status, body: reply, retryAfter: response.headers.get('retry-after')?.slice(0, 64) ?? null },
   }
 }
 
-async function readStart(response: Response): Promise<string> {
+async function readStart(response: Response, key: string): Promise<string> {
   if (!response.body) return ''
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let text = ''
   try {
-    while (text.length < INDEXNOW_LOG_BODY_CHARS) {
+    while (text.length < INDEXNOW_LOG_BODY_CHARS + key.length) {
       const { done, value } = await reader.read()
       if (done) break
       text += decoder.decode(value, { stream: true })
@@ -121,12 +121,12 @@ async function readStart(response: Response): Promise<string> {
   } finally {
     await reader.cancel().catch(() => {})
   }
-  return text.slice(0, INDEXNOW_LOG_BODY_CHARS)
+  return text
 }
 
 function retryDelay(header: string | null): number {
-  const seconds = header === null ? Number.NaN : Number(header)
-  const ms = Number.isFinite(seconds) ? seconds * 1000 : INDEXNOW_RETRY_DELAY_MS
+  const seconds = header?.trim() ? Number(header) : Number.NaN
+  const ms = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : INDEXNOW_RETRY_DELAY_MS
   return Math.min(INDEXNOW_RETRY_MAX_MS, Math.max(INDEXNOW_RETRY_MIN_MS, ms))
 }
 
