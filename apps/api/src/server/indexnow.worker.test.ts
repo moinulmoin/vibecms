@@ -32,6 +32,7 @@ vi.mock('./live-post-version', async (importOriginal) => {
 
 const KEY = 'inx0a1b2c3d4e5f6a7b8c9d0e1f2a3b4'
 const INDEXNOW = 'https://api.indexnow.org/indexnow'
+const BING = 'https://www.bing.com/indexnow'
 const T = 1_700_000_000
 
 const scopes = ['posts:read', 'posts:create', 'posts:update', 'posts:publish', 'posts:archive'] as const
@@ -91,18 +92,24 @@ type Submission = { url: string; body: Record<string, unknown> }
 let submissions: Submission[]
 let tasks: Promise<unknown>[]
 let respond: (init: RequestInit | undefined) => Promise<Response>
+let userAgents: (string | null)[]
+let waits: number[]
 const previousKey = env.INDEXNOW_KEY
 
 beforeEach(() => {
   submissions = []
   tasks = []
+  userAgents = []
+  waits = []
   respond = async () => new Response(null, { status: 202 })
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input)
-    if (url !== INDEXNOW) return new Response(null, { status: 200 })
+    if (url !== INDEXNOW && url !== BING) return new Response(null, { status: 200 })
     submissions.push({ url, body: JSON.parse(String(init?.body)) as Record<string, unknown> })
+    userAgents.push(new Headers(init?.headers).get('user-agent'))
     return respond(init)
   }))
+  vi.stubGlobal('scheduler', { wait: async (ms: number) => { waits.push(ms) } })
   env.INDEXNOW_KEY = KEY
   snapshotFault.remaining = 0
 })
@@ -119,6 +126,14 @@ function inScope<T>(fn: () => Promise<T>): Promise<T> {
 
 async function settle() {
   await Promise.all(tasks)
+}
+
+function captureLogs() {
+  const logs: string[] = []
+  for (const level of ['log', 'info', 'warn', 'error'] as const) {
+    vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { logs.push(args.map((arg) => typeof arg === 'string' ? arg : JSON.stringify(arg)).join(' ')) })
+  }
+  return logs
 }
 
 async function publishedPost(siteId: string, slug: string) {
@@ -243,6 +258,84 @@ describe('IndexNow submissions', () => {
     expect(logs.join('\n')).not.toContain(KEY)
   })
 
+  it('logs the status and the start of the reply for a 429, retries once, falls back to Bing once, and still publishes', async () => {
+    const logs = captureLogs()
+    respond = async () => new Response(JSON.stringify({ code: 'TooManyRequests', message: 'Too many requests for ' + KEY + ' '.padEnd(1000, 'x') }), {
+      status: 429, headers: { 'retry-after': '7' },
+    })
+    const published = await publishedPost(sites.custom!.id, 'throttled-default')
+    expect(published.status).toBe('published')
+    const row = await env.DB.prepare('SELECT status FROM posts WHERE id = ?').bind(published.id).first<{ status: string }>()
+    expect(row?.status).toBe('published')
+    expect(submissions.map((s) => s.url)).toEqual([INDEXNOW, INDEXNOW, BING])
+    expect(submissions[1]!.body).toEqual(submissions[0]!.body)
+    expect(submissions[2]!.body).toEqual(submissions[0]!.body)
+    expect(waits).toEqual([7_000])
+    const attempts = logs.filter((line) => line.includes('indexnow_submitted')).map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(attempts.map((a) => [a.level, a.attempt, a.status, a.endpoint])).toEqual([
+      ['warn', 1, 429, 'api.indexnow.org'],
+      ['warn', 2, 429, 'api.indexnow.org'],
+      ['warn', 3, 429, 'www.bing.com'],
+    ])
+    expect(String(attempts[0]!.body)).toContain('TooManyRequests')
+    expect(String(attempts[0]!.body).length).toBeLessThanOrEqual(300)
+    expect(logs.join('\n')).not.toContain(KEY)
+  })
+
+  it('stops after one successful retry and logs the accepted status', async () => {
+    const logs = captureLogs()
+    const replies = [new Response('busy', { status: 503 }), new Response(null, { status: 200 })]
+    respond = async () => replies.shift() ?? new Response(null, { status: 500 })
+    await publishedPost(sites.custom!.id, 'retry-ok-default')
+    expect(submissions).toHaveLength(2)
+    expect(waits).toEqual([10_000])
+    const attempts = logs.filter((line) => line.includes('indexnow_submitted')).map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(attempts.map((a) => [a.level, a.attempt, a.status])).toEqual([['warn', 1, 503], ['info', 2, 200]])
+  })
+
+  it('logs Bing as the accepting host when it takes the submission after two 429s', async () => {
+    const logs = captureLogs()
+    respond = async () => submissions.at(-1)!.url === BING ? new Response(null, { status: 202 }) : new Response('slow down', { status: 429 })
+    const published = await publishedPost(sites.custom!.id, 'bing-fallback-default')
+    expect(published.status).toBe('published')
+    expect(submissions.map((s) => s.url)).toEqual([INDEXNOW, INDEXNOW, BING])
+    const attempts = logs.filter((line) => line.includes('indexnow_submitted')).map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(attempts.at(-1)).toMatchObject({ level: 'info', attempt: 3, status: 202, endpoint: 'www.bing.com' })
+  })
+
+  it('does not fall back to Bing when the retry fails for a reason other than 429', async () => {
+    captureLogs()
+    const replies = [new Response(null, { status: 429 }), new Response('down', { status: 503 })]
+    respond = async () => replies.shift() ?? new Response(null, { status: 202 })
+    await publishedPost(sites.custom!.id, 'no-fallback-default')
+    expect(submissions.map((s) => s.url)).toEqual([INDEXNOW, INDEXNOW])
+  })
+
+  it('redacts a key that straddles the logged length and waits the default for an unusable Retry-After', async () => {
+    const logs = captureLogs()
+    respond = async () => new Response('x'.repeat(290) + KEY, { status: 429, headers: { 'retry-after': ' ' } })
+    await publishedPost(sites.custom!.id, 'straddle-default')
+    expect(waits).toEqual([10_000])
+    expect(logs.join('\n')).not.toContain(KEY.slice(0, 10))
+  })
+
+  it('does not retry a request the engine refuses as invalid', async () => {
+    captureLogs()
+    respond = async () => new Response('Unprocessable', { status: 422 })
+    await publishedPost(sites.custom!.id, 'invalid-default')
+    expect(submissions).toHaveLength(1)
+    expect(waits).toEqual([])
+  })
+
+  it('identifies itself with a user agent and keeps the wait within bounds', async () => {
+    captureLogs()
+    respond = async () => new Response(null, { status: 429, headers: { 'retry-after': '3600' } })
+    await publishedPost(sites.custom!.id, 'bounded-wait-default')
+    expect(userAgents).toHaveLength(3)
+    expect(userAgents.every((ua) => ua?.startsWith('VibeCMS-IndexNow/'))).toBe(true)
+    expect(waits).toEqual([12_000])
+  })
+
   it('returns from publish without waiting for IndexNow, and gives up on a hung request', async () => {
     respond = (init) => new Promise((_, reject) => {
       init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
@@ -255,6 +348,7 @@ describe('IndexNow submissions', () => {
     expect(await Promise.race([background, new Promise((resolve) => setTimeout(() => resolve('pending'), 500))])).toBe('pending')
     expect(submissions).toHaveLength(1)
     expect(await background).toBe('settled')
+    expect(submissions).toHaveLength(2)
   }, 15_000)
 
   it('submits a same-slug body edit when it is republished', async () => {
