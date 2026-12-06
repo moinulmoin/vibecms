@@ -23,7 +23,7 @@ import {
 import { getBilling, type BillingSnapshot } from "./billing";
 import { deleteAssetTracked, uploadAsset } from "./media";
 import { resolvePublishedVersionSlug, scheduleLiveArticlePurges } from "./post-live-purge";
-import { captureLiveVersionForIndexNow, scheduleIndexNowSubmission } from "./indexnow";
+import { captureLiveVersionForIndexNow, indexNowSubmitterFor, scheduleIndexNowSubmission } from "./indexnow";
 import { assertPostImagesPublishable } from "./publishing-images";
 import { assertSiteNotSuspended } from "./site-suspension";
 import { getSiteAssetBaseUrl, getSitePublicBaseUrl, postPublicUrl } from "./site-public-url";
@@ -171,7 +171,8 @@ export async function getSiteOp(ctx: OperationContext) {
   if (!site) return site;
   const billingNotice = billingNoticeFor(billing, entitlement, nowMs);
   return { ...site, signupForm: { enabled: form.enabled, heading: form.heading,
-    description: form.subtext, button: form.buttonLabel, externalForm: form.externalForm }, ...(billingNotice ? { billingNotice } : {}) };
+    description: form.subtext, button: form.buttonLabel, externalForm: form.externalForm },
+    indexNow: await indexNowSubmitterFor(ctx.siteId, url), ...(billingNotice ? { billingNotice } : {}) };
 }
 
 function mutationResult(result: { kind: 'ok' | 'error'; code: string }) {
@@ -469,15 +470,17 @@ export async function updatePostOp(
   return mapPostWithPreview(post, postPublicUrl(base, post));
 }
 
+/** `indexNow: 'caller'`: the caller submits the post's URLs to IndexNow itself, so this publish sends nothing. */
 export async function publishPostOp(
   ctx: OperationContext,
   input: { postId: string; expectedVersionNumber: number; originalPublishedAt?: number },
+  options: { indexNow?: 'caller' } = {},
 ) {
   requireScope(ctx.actor, 'posts:publish');
   await assertSiteNotSuspended(ctx.siteId);
   await assertPostImagesPublishable(ctx.siteId, input.postId);
   const previousLiveSlug = await resolvePublishedVersionSlug(repository(), ctx.siteId, input.postId);
-  const previousLive = await captureLiveVersionForIndexNow(ctx.siteId, input.postId);
+  const previousLive = options.indexNow === 'caller' ? null : await captureLiveVersionForIndexNow(ctx.siteId, input.postId);
   const entitlement = await resolveEffectiveEntitlementForSite(ctx.siteId);
   // Free blogs only: was the post already live? Republishing adds no post.
   const free = getsFreeNotices(entitlement);

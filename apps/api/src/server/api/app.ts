@@ -274,7 +274,8 @@ apiV1App.openapi(updatePostRoute, async (c) => {
 
 apiV1App.openapi(publishPostRoute, async (c) => {
   const { postId } = c.req.valid("param");
-  const post = await publishPostOp(c.get("ctx"), { postId, ...c.req.valid("json") });
+  const indexNow = c.req.valid("header")["vibecms-indexnow"];
+  const post = await publishPostOp(c.get("ctx"), { postId, ...c.req.valid("json") }, { indexNow });
   return c.json(post, 200);
 });
 

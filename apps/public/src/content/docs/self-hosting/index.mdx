@@ -45,6 +45,8 @@ Blog analytics turn on when the public Worker has an `analytics_engine_datasets`
 
 Set `INDEXNOW_KEY` (8 to 128 letters, digits or `-`, for example from `openssl rand -hex 16`) to the same value on the API Worker and the public Worker to tell Bing about new and updated posts as soon as they go live. The public Worker serves the key at `/<key>.txt` on every blog address (under the base path for a blog served at a path of your site), and each publish or archive that changes a public page sends one background request with that post's URL. Without the setting, nothing is served or sent.
 
+An integration that submits to IndexNow from its own servers reads the key and key-file address from `GET /api/v1/site` (`indexNow`, null while IndexNow is off for the blog) and publishes with the header `VibeCMS-IndexNow: caller`; that publish then sends no request of its own.
+
 ## Deploy
 
 After replacing the placeholder resource IDs, names, service target, and hosts in the root Wrangler files:

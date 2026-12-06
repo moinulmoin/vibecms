@@ -130,6 +130,23 @@ function retryDelay(header: string | null): number {
   return Math.min(INDEXNOW_RETRY_MAX_MS, Math.max(INDEXNOW_RETRY_MIN_MS, ms))
 }
 
+/**
+ * The key and key-file address an integration needs to submit this blog's
+ * URLs itself (GET /site `indexNow`). Null under the same rule as our own
+ * submissions: IndexNow off, no public https address, or a suspended or
+ * paused blog.
+ */
+export async function indexNowSubmitterFor(siteId: string, base: string | null): Promise<{ key: string; keyLocation: string } | null> {
+  const key = parseIndexNowKey(env.INDEXNOW_KEY)
+  if (!key || !base?.startsWith('https://')) return null
+  const [suspension, entitlement] = await Promise.all([
+    createDataAccess(env.DB).sites.getSuspension(siteId),
+    resolveEffectiveEntitlementForSite(siteId),
+  ])
+  if (suspension || entitlement.servingPaused) return null
+  return { key, keyLocation: `${base}/${key}.txt` }
+}
+
 /** After a publish or archive: tell IndexNow when the post's public page changed. */
 export function scheduleIndexNowSubmission(siteId: string, postId: string, before: LiveSnapshot, db: D1Database = env.DB) {
   const key = parseIndexNowKey(env.INDEXNOW_KEY)

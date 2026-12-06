@@ -412,6 +412,15 @@ the publish. Paused and
 suspended blogs, and blogs without a public https address, are skipped.
 Unset or invalid, nothing is served or sent.
 
+An integration can submit itself instead (AutoSEOPilot does, from its own
+servers, because the engines throttle Workers' shared sending addresses).
+`GET /api/v1/site` returns `indexNow: { key, keyLocation }` under the same
+rule (null when off, paused, suspended or without an https address), and a
+`POST /api/v1/posts/:id/publish` sent with the header `VibeCMS-IndexNow: caller`
+sends no IndexNow request of its own. Publishes without the header (the
+dashboard, MCP, scheduled publishes, archives, version restores) keep the
+Worker's submission.
+
 ```sh
 pnpm --filter @vc/api exec wrangler secret put INDEXNOW_KEY --env production
 pnpm --filter @vc/public exec wrangler secret put INDEXNOW_KEY --name vibecms-public-prod

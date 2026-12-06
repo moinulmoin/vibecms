@@ -123,6 +123,11 @@ const postSlugParamsSchema = getPostBySlugRequestSchema;
 const updatePostBodySchema = updatePostRequestSchema.omit({ postId: true });
 const publishPostBodySchema = publishPostRequestSchema.omit({ postId: true });
 const schedulePostBodySchema = schedulePostRequestSchema.omit({ postId: true });
+const publishPostHeadersSchema = z.object({
+  "vibecms-indexnow": z.literal("caller").optional().openapi({
+    description: "Send `caller` when your integration submits the post's URLs to IndexNow itself: this publish then sends no IndexNow request. Read the key and keyLocation from GET /site `indexNow`.",
+  }),
+});
 const restorePostVersionBodySchema = restorePostVersionRequestSchema.omit({ postId: true, versionNumber: true });
 
 const postVersionParamsSchema = z.object({
@@ -350,6 +355,7 @@ export const publishPostRoute = createRoute({
   security: bearerSecurity,
   request: {
     params: postIdParamsSchema,
+    headers: publishPostHeadersSchema,
     body: {
       content: { "application/json": { schema: publishPostBodySchema } },
       required: true,
