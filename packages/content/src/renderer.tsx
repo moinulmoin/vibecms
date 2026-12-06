@@ -192,6 +192,62 @@ export function seoMarkdownTreeWithoutTitleH1(tree: SeoMarkdownTree, pageTitle: 
   return children.length === tree.children.length ? tree : { type: "root", children: children as unknown as SeoMarkdownTree["children"] };
 }
 
+/** The asset id of a `/media-assets/<id>` URL, root-relative or on any http(s) host. */
+function mediaAssetIdOf(src: unknown): string | null {
+  if (typeof src !== "string") return null;
+  let url: URL;
+  try {
+    url = new URL(src, "https://relative.invalid");
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const match = /^\/media-assets\/([^/]+)$/.exec(url.pathname);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+/** Blank text and comments render nothing (sanitize drops comments). */
+const rendersNothing = (n: HNode) => isBlankTxt(n) || n.type === "comment";
+
+/**
+ * Drops the body's opening image when it is the post's cover, which the page
+ * shell already shows as the hero. The image may stand alone, sit in a link,
+ * or open a paragraph or figure; only the image (or its link) goes, and any
+ * caption or text beside it stays. Only the first rendered root child counts.
+ */
+function rehypeRemoveLeadingCover(opts: { readonly coverAssetId: string }): (tree: UnistNode) => void {
+  const isCover = (n: HNode): boolean => {
+    if (isElTag(n, "img")) return mediaAssetIdOf(n.properties.src) === opts.coverAssetId;
+    if (!isElTag(n, "a")) return false;
+    const inner = n.children.filter((c) => !rendersNothing(c));
+    return inner.length === 1 && isCover(inner[0]!);
+  };
+  /** Removes a leading cover from `siblings`; true when it did. */
+  const removeLeading = (siblings: HNode[], nested: boolean): boolean => {
+    const at = siblings.findIndex((n) => !rendersNothing(n));
+    const first = at < 0 ? undefined : siblings[at];
+    if (!first) return false;
+    if (isCover(first)) {
+      siblings.splice(at, 1);
+      // A caption on the next line follows a line break; drop the break too.
+      while (siblings[at] && (rendersNothing(siblings[at]!) || isElTag(siblings[at]!, "br"))) siblings.splice(at, 1);
+      return true;
+    }
+    if (nested || !(isElTag(first, "p") || isElTag(first, "figure"))) return false;
+    if (!removeLeading(first.children, true)) return false;
+    if (!first.children.some((c) => !rendersNothing(c))) siblings.splice(at, 1);
+    return true;
+  };
+  return (tree) => {
+    removeLeading((tree as unknown as HRoot).children, false);
+  };
+}
+
 function rehypeDowngradeH1(): (tree: UnistNode) => void {
   return (tree) => {
     const root = tree as unknown as HRoot;
@@ -1989,6 +2045,10 @@ export function renderRichContent(markdown: string, opts?: RenderOpts): RenderRe
 
   if (opts?.pageTitle) {
     pipeline.use(rehypeRemoveTitleH1, { pageTitle: opts.pageTitle });
+  }
+
+  if (target === "web" && opts?.coverAssetId) {
+    pipeline.use(rehypeRemoveLeadingCover, { coverAssetId: opts.coverAssetId });
   }
 
   if (opts?.resolveImage) {
