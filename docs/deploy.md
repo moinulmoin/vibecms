@@ -419,7 +419,7 @@ servers, because the engines throttle Workers' shared sending addresses).
 suspended or without an https address; other reads never include it), and a
 `POST /api/v1/posts/:id/publish` sent with that header sends no IndexNow
 request of its own. Publishes without the header (the
-dashboard, MCP, scheduled publishes, archives, version restores) keep the
+dashboard, MCP, scheduled publishes, archives) keep the
 Worker's submission.
 
 ```sh
