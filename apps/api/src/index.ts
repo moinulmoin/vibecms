@@ -63,7 +63,13 @@ app.use('*', async (c, next) => {
   c.res.headers.set('X-Request-ID', c.get('requestId'))
 })
 
-app.use('*', secureHeaders())
+// Published media is embedded by every blog host (custom domains and
+// proxied subpaths), so only /media-assets/* may be loaded cross-origin.
+const defaultSecureHeaders = secureHeaders()
+const mediaSecureHeaders = secureHeaders({ crossOriginResourcePolicy: 'cross-origin' })
+app.use('*', (c, next) =>
+  (c.req.path.startsWith('/media-assets/') ? mediaSecureHeaders : defaultSecureHeaders)(c, next),
+)
 
 app.use('/api/auth/*', bodyLimit({ maxSize: 64 * 1024 }))
 app.use('/api/dashboard/*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
