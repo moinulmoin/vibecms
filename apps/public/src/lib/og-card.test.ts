@@ -75,10 +75,10 @@ describe("og card model", () => {
     expect(all).toContain("fieldnotes.example.com");
   });
 
-  it("home card shows the site name and description", () => {
+  it("home card identifies the blog and uses the site description", () => {
     const model = buildOgCardModel({ ...site, description: "Calm essays." }, null, "x.test");
     expect(model.kind).toBe("home");
-    expect(model.title).toBe("Field Notes");
+    expect(model.title).toBe("Blog | Field Notes");
     expect(model.description).toBe("Calm essays.");
   });
 });

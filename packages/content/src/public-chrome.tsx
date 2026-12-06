@@ -129,6 +129,7 @@ export interface PublicPageChromeProps {
   siteName: string;
   tagline?: string | null;
   homeHref: string;
+  brandHref?: string;
   /** When set, the masthead shows an "All posts" link (article pages). */
   allPostsHref?: string;
   /** Index pages render the site name as the page's visible h1 and the tagline as an intro. */
@@ -255,6 +256,7 @@ export function PublicPageChrome({
   socialLinks = [],
   tagline,
   homeHref,
+  brandHref,
   allPostsHref,
   homeHeading = false,
   presetId,
@@ -283,7 +285,7 @@ export function PublicPageChrome({
     <SubscribeBlock siteSlug={subscribeSiteSlug} variant={subscribeVariant} settings={subscribeSettings} />
   ) : null;
   const brand = (
-    <a href={homeHref} className={styles.brand}>
+    <a href={brandHref ?? homeHref} className={styles.brand}>
       {logoUrl ? <img src={logoUrl} alt={siteName} className={styles.logo} /> : null}
       {siteName}
     </a>
@@ -303,7 +305,7 @@ export function PublicPageChrome({
       <div className={styles.frame}>
       {hasSidebar ? (
         <aside className={styles.sidebar} aria-label="Blog">
-          <a href={homeHref} className={styles.sidebarBrand}>
+          <a href={brandHref ?? homeHref} className={styles.sidebarBrand}>
             {logoUrl ? <img src={logoUrl} alt={siteName} className={styles.logo} /> : null}
             {siteName}
           </a>

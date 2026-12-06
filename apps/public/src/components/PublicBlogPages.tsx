@@ -173,6 +173,9 @@ export function PublicBlogIndexView({
       siteName={site.name}
       tagline={site.description}
       homeHref={indexHref}
+      brandHref={listing.kind === "index" && site.primary_location?.basePath
+        ? `https://${site.primary_location.hostname}/`
+        : undefined}
       homeHeading={listing.kind === "index"}
       presetId={site.theme}
       theme={siteTheme(site)}

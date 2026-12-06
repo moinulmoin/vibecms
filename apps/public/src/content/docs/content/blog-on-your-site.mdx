@@ -7,6 +7,10 @@ Hosting your blog at `example.com/blog` keeps the posts on the same site that se
 
 Your site keeps serving everything else. A small proxy on your side sends `/blog` and everything under it to vibecms; vibecms renders the pages and the proxy passes them back on your domain.
 
+On the blog index, your publication name links back to your main site's homepage. Configured navigation links stay in place, and **All posts** still leads to the blog. Standalone blogs keep their publication name linked to the blog itself.
+
+The index uses your site's default SEO title and description for search and sharing. Without a custom title, it uses **Blog | Your site name**; the description falls back to your site description, then a short articles-and-updates introduction. Generated index share cards use the same title and description; a configured default social image still takes priority.
+
 ## Requirements
 
 - The ability to add one route, rewrite, or reverse-proxy rule on your site's platform

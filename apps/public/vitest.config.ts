@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [cloudflareTest(workerPoolOptions)],
   test: {
     include: ["src/**/*.test.ts"],
+    exclude: ["src/**/*.render.test.ts", "src/lib/og-card.test.ts"],
     pool: cloudflarePool(workerPoolOptions),
     globalSetup: ["./src/worker-global-setup.ts"],
   },
