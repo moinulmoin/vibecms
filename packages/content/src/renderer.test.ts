@@ -194,6 +194,23 @@ describe("h1 downgrade", () => {
       }
     });
 
+    it("drops a linked or captioned leading cover but keeps its caption", () => {
+      const linked = renderRichContentToHtml("# My Article\n\n[![Cover](/media-assets/cover-1)](/source)\n\nParagraph", opts);
+      expect(imgs(linked)).toEqual([]);
+      expect(linked).not.toContain('href="/source"');
+      const captioned = renderRichContentToHtml("# My Article\n\n![Cover](/media-assets/cover-1)\n*Photo credit*\n\nParagraph", opts);
+      expect(imgs(captioned)).toEqual([]);
+      expect(captioned).toContain("Photo credit");
+      const figure = renderRichContentToHtml(
+        '# My Article\n\n<figure><img src="/media-assets/cover-1" alt="Cover"><figcaption>Credit</figcaption></figure>\n\nParagraph',
+        opts,
+      );
+      expect(imgs(figure)).toEqual([]);
+      expect(figure).toContain("Credit");
+      const commented = renderRichContentToHtml("# My Article\n\n<!-- photo -->\n\n![Cover](/media-assets/cover-1)\n\nParagraph", opts);
+      expect(imgs(commented)).toEqual([]);
+    });
+
     it("keeps a body that opens with a different image", () => {
       const html = renderRichContentToHtml("# My Article\n\n![Chart](/media-assets/chart-2)\n\nParagraph", opts);
       expect(imgs(html)).toEqual(["/media-assets/chart-2"]);
