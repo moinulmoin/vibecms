@@ -113,7 +113,13 @@ export const billingNoticeDtoSchema = z.object({
   paidFeaturesUntil: z.string().nullable(),
   action: z.string(),
 });
-export const siteWithSignupFormDtoSchema = siteDtoSchema.extend({ signupForm: signupFormDtoSchema, billingNotice: billingNoticeDtoSchema.optional() });
+/**
+ * Only for an integration that reads the site with `VibeCMS-IndexNow: caller`
+ * (and publishes with it): the key and the address of the key file the blog
+ * serves. Null while IndexNow is off for the blog; absent on other reads.
+ */
+export const siteIndexNowDtoSchema = z.object({ key: z.string(), keyLocation: z.string() });
+export const siteWithSignupFormDtoSchema = siteDtoSchema.extend({ signupForm: signupFormDtoSchema, indexNow: siteIndexNowDtoSchema.nullable().optional(), billingNotice: billingNoticeDtoSchema.optional() });
 /** sites.signup_form.update echoes the new site revision for follow-up edits. */
 export const signupFormUpdateDtoSchema = signupFormDtoSchema.extend({ updatedAt: z.number().int() });
 export const listRedirectsDtoSchema = z.object({

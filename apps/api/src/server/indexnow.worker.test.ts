@@ -11,6 +11,8 @@ import type { OperationContext } from './operations'
 import type { AppUserContext } from './onboarding'
 import { archivePostForApp, publishPostForApp } from './post-mutations'
 import { processDueSchedules } from './post-scheduler'
+import { app } from '@/index'
+import { hashApiToken } from './api-keys'
 
 declare module 'vitest' { interface ProvidedContext { migrations: D1Migration[] } }
 
@@ -440,3 +442,53 @@ describe('IndexNow submissions', () => {
     expect(logs.join('\n')).not.toContain(KEY)
   })
 })
+
+
+describe('an integration that submits IndexNow itself', () => {
+  const token = 'vc_test_inx_caller_' + 'e'.repeat(32)
+  const siteId = sites.subpath!.id
+  beforeAll(async () => {
+    await env.DB.prepare(`INSERT INTO api_keys (id, site_id, name, token_prefix, token_hash, scopes_json, actor_name, created_by_user_id, created_at, updated_at)
+      VALUES ('inx-caller-key', ?, 'integration', ?, ?, ?, 'Integration', 'inx-paused-owner', ?, ?)`)
+      .bind(siteId, token.slice(0, 18), await hashApiToken(token, env.TOKEN_PEPPER), JSON.stringify([...scopes, 'sites:read']), T, T).run()
+  })
+
+  async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+    await env.DB.prepare('DELETE FROM usage_counters WHERE workspace_id = ?').bind(siteId + '-ws').run()
+    const response = await inScope(async () => app.fetch(new Request('https://app.vibecms.dev/api/v1' + path, {
+      method,
+      headers: { authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }), env))
+    await settle()
+    return response
+  }
+
+  it('reads the key and the key-file address the blog serves from GET /site, only when it asks as the caller', async () => {
+    const site = await (await call('GET', '/site', undefined, { 'VibeCMS-IndexNow': 'caller' })).json() as { url: string; indexNow: unknown }
+    expect(site.url).toBe('https://www.inx-subpath.test/blog')
+    expect(site.indexNow).toEqual({ key: KEY, keyLocation: 'https://www.inx-subpath.test/blog/' + KEY + '.txt' })
+    const plain = await (await call('GET', '/site')).text()
+    expect(plain).not.toContain(KEY)
+    expect(JSON.parse(plain)).not.toHaveProperty('indexNow')
+  })
+
+  it('reads null from GET /site while IndexNow is off', async () => {
+    env.INDEXNOW_KEY = undefined
+    const site = await (await call('GET', '/site', undefined, { 'VibeCMS-IndexNow': 'caller' })).json() as { indexNow: unknown }
+    expect(site.indexNow).toBeNull()
+  })
+
+  it('sends nothing for a publish marked VibeCMS-IndexNow: caller, and still submits a publish without it', async () => {
+    const created = await (await call('POST', '/posts', { title: 'Caller', slug: 'caller-subpath', contentMarkdown: 'Body.' })).json() as { id: string; currentVersionNumber: number }
+    const marked = await call('POST', '/posts/' + created.id + '/publish', { expectedVersionNumber: created.currentVersionNumber }, { 'VibeCMS-IndexNow': 'caller' })
+    expect(marked.status).toBe(200)
+    expect((await marked.json() as { status: string }).status).toBe('published')
+    expect(submissions).toEqual([])
+    const edited = await (await call('PATCH', '/posts/' + created.id, { expectedVersionNumber: created.currentVersionNumber, title: 'Caller, edited' })).json() as { currentVersionNumber: number }
+    const unmarked = await call('POST', '/posts/' + created.id + '/publish', { expectedVersionNumber: edited.currentVersionNumber })
+    expect(unmarked.status).toBe(200)
+    expect(submissions.map((s) => s.body.urlList)).toEqual([['https://www.inx-subpath.test/blog/caller-subpath']])
+  })
+})
+

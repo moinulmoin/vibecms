@@ -30,6 +30,21 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "caller"
+              ],
+              "description": "Send `caller` when your integration submits the blog's URLs to IndexNow itself: the response then includes `indexNow` (key and keyLocation, or null while IndexNow is off for the blog)."
+            },
+            "required": false,
+            "description": "Send `caller` when your integration submits the blog's URLs to IndexNow itself: the response then includes `indexNow` (key and keyLocation, or null while IndexNow is off for the blog).",
+            "name": "vibecms-indexnow",
+            "in": "header"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Current site",
@@ -347,6 +362,24 @@
                     },
                     "updatedAt": {
                       "type": "number"
+                    },
+                    "indexNow": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "keyLocation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "keyLocation"
+                      ]
                     },
                     "billingNotice": {
                       "type": "object",
@@ -9510,6 +9543,19 @@
             "required": true,
             "name": "postId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "caller"
+              ],
+              "description": "Send `caller` when your integration submits the post's URLs to IndexNow itself: this publish then sends no IndexNow request. Read the key and keyLocation from GET /site `indexNow`."
+            },
+            "required": false,
+            "description": "Send `caller` when your integration submits the post's URLs to IndexNow itself: this publish then sends no IndexNow request. Read the key and keyLocation from GET /site `indexNow`.",
+            "name": "vibecms-indexnow",
+            "in": "header"
           }
         ],
         "requestBody": {
