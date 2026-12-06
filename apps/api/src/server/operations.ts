@@ -154,7 +154,8 @@ function billingNoticeFor(billing: BillingSnapshot, entitlement: ApiEffectiveEnt
   };
 }
 
-export async function getSiteOp(ctx: OperationContext) {
+/** `indexNow: 'caller'`: also return the IndexNow key, only for an integration that submits itself; other reads never print it. */
+export async function getSiteOp(ctx: OperationContext, options: { indexNow?: 'caller' } = {}) {
   requireScope(ctx.actor, "sites:read");
   const nowMs = Date.now();
   const [row, voiceProfile, form, billing, entitlement] = await Promise.all([
@@ -172,7 +173,8 @@ export async function getSiteOp(ctx: OperationContext) {
   const billingNotice = billingNoticeFor(billing, entitlement, nowMs);
   return { ...site, signupForm: { enabled: form.enabled, heading: form.heading,
     description: form.subtext, button: form.buttonLabel, externalForm: form.externalForm },
-    indexNow: await indexNowSubmitterFor(ctx.siteId, url), ...(billingNotice ? { billingNotice } : {}) };
+    ...(options.indexNow === 'caller' ? { indexNow: await indexNowSubmitterFor(ctx.siteId, url) } : {}),
+    ...(billingNotice ? { billingNotice } : {}) };
 }
 
 function mutationResult(result: { kind: 'ok' | 'error'; code: string }) {

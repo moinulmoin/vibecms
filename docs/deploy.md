@@ -414,10 +414,11 @@ Unset or invalid, nothing is served or sent.
 
 An integration can submit itself instead (AutoSEOPilot does, from its own
 servers, because the engines throttle Workers' shared sending addresses).
-`GET /api/v1/site` returns `indexNow: { key, keyLocation }` under the same
-rule (null when off, paused, suspended or without an https address), and a
-`POST /api/v1/posts/:id/publish` sent with the header `VibeCMS-IndexNow: caller`
-sends no IndexNow request of its own. Publishes without the header (the
+`GET /api/v1/site` sent with the header `VibeCMS-IndexNow: caller` returns
+`indexNow: { key, keyLocation }` under the same rule (null when off, paused,
+suspended or without an https address; other reads never include it), and a
+`POST /api/v1/posts/:id/publish` sent with that header sends no IndexNow
+request of its own. Publishes without the header (the
 dashboard, MCP, scheduled publishes, archives, version restores) keep the
 Worker's submission.
 

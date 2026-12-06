@@ -464,15 +464,18 @@ describe('an integration that submits IndexNow itself', () => {
     return response
   }
 
-  it('reads the key and the key-file address the blog serves from GET /site', async () => {
-    const site = await (await call('GET', '/site')).json() as { url: string; indexNow: unknown }
+  it('reads the key and the key-file address the blog serves from GET /site, only when it asks as the caller', async () => {
+    const site = await (await call('GET', '/site', undefined, { 'VibeCMS-IndexNow': 'caller' })).json() as { url: string; indexNow: unknown }
     expect(site.url).toBe('https://www.inx-subpath.test/blog')
     expect(site.indexNow).toEqual({ key: KEY, keyLocation: 'https://www.inx-subpath.test/blog/' + KEY + '.txt' })
+    const plain = await (await call('GET', '/site')).text()
+    expect(plain).not.toContain(KEY)
+    expect(JSON.parse(plain)).not.toHaveProperty('indexNow')
   })
 
   it('reads null from GET /site while IndexNow is off', async () => {
     env.INDEXNOW_KEY = undefined
-    const site = await (await call('GET', '/site')).json() as { indexNow: unknown }
+    const site = await (await call('GET', '/site', undefined, { 'VibeCMS-IndexNow': 'caller' })).json() as { indexNow: unknown }
     expect(site.indexNow).toBeNull()
   })
 

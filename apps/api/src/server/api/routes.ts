@@ -123,6 +123,11 @@ const postSlugParamsSchema = getPostBySlugRequestSchema;
 const updatePostBodySchema = updatePostRequestSchema.omit({ postId: true });
 const publishPostBodySchema = publishPostRequestSchema.omit({ postId: true });
 const schedulePostBodySchema = schedulePostRequestSchema.omit({ postId: true });
+const getSiteHeadersSchema = z.object({
+  "vibecms-indexnow": z.literal("caller").optional().openapi({
+    description: "Send `caller` when your integration submits the blog's URLs to IndexNow itself: the response then includes `indexNow` (key and keyLocation, or null while IndexNow is off for the blog).",
+  }),
+});
 const publishPostHeadersSchema = z.object({
   "vibecms-indexnow": z.literal("caller").optional().openapi({
     description: "Send `caller` when your integration submits the post's URLs to IndexNow itself: this publish then sends no IndexNow request. Read the key and keyLocation from GET /site `indexNow`.",
@@ -143,6 +148,7 @@ export const getSiteRoute = createRoute({
   operationId: getSiteOpDef.operationId,
   description: getSiteOpDef.description,
   security: bearerSecurity,
+  request: { headers: getSiteHeadersSchema },
   responses: {
     200: {
       description: "Current site",

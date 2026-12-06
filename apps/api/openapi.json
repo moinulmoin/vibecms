@@ -30,6 +30,21 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "caller"
+              ],
+              "description": "Send `caller` when your integration submits the blog's URLs to IndexNow itself: the response then includes `indexNow` (key and keyLocation, or null while IndexNow is off for the blog)."
+            },
+            "required": false,
+            "description": "Send `caller` when your integration submits the blog's URLs to IndexNow itself: the response then includes `indexNow` (key and keyLocation, or null while IndexNow is off for the blog).",
+            "name": "vibecms-indexnow",
+            "in": "header"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Current site",
@@ -408,8 +423,7 @@
                     "template",
                     "byline",
                     "createdAt",
-                    "updatedAt",
-                    "indexNow"
+                    "updatedAt"
                   ]
                 }
               }

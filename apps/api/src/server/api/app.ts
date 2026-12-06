@@ -206,7 +206,7 @@ apiV1App.use("*", async (c, next) => {
 });
 
 apiV1App.openapi(getSiteRoute, async (c) => {
-  const site = await getSiteOp(c.get("ctx"));
+  const site = await getSiteOp(c.get("ctx"), { indexNow: c.req.valid("header")["vibecms-indexnow"] });
   return c.json(site, 200);
 });
 
