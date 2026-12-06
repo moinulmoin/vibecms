@@ -43,6 +43,7 @@ export interface SeoPostInput {
 /** Minimal site identity consumed by the SEO builders. */
 export interface SeoSiteInput {
   name: string;
+  default_seo_title?: string | null;
   // Theme + byline inputs version the generated share card (see og-card.ts).
   theme?: string | null;
   theme_accent?: string | null;

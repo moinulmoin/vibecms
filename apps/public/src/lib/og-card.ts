@@ -22,6 +22,7 @@ import {
   type PresetId,
 } from "@vc/config";
 import { resolvePublicByline } from "./byline";
+import { blogIndexMeta } from "./blog-index-meta";
 import { type OgCardModel, type OgFontFamily } from "@vc/content/og-card";
 export { OG_CARD_HEIGHT, OG_CARD_WIDTH, buildOgCardNode, ogCardFontFamilies } from "@vc/content/og-card";
 export type { OgCardModel, OgFontFamily, OgCardNode } from "@vc/content/og-card";
@@ -40,6 +41,7 @@ export type OgCardSiteInput = {
   theme_radius?: string | null;
   description?: string | null;
   default_seo_description?: string | null;
+  default_seo_title?: string | null;
   byline_name?: string | null;
   show_agent_credit?: boolean | null;
 };
@@ -99,7 +101,8 @@ export function ogCardVersion(site: OgCardSiteInput, post: OgCardPostInput | nul
       String(post.updated_at ?? ""),
     );
   } else {
-    parts.push("home", site.default_seo_description || site.description || "");
+    const meta = blogIndexMeta(site);
+    parts.push("home", meta.title, meta.description);
   }
   const key = parts.join("\u0000");
   return fnv1a(key, 0x811c9dc5).toString(16).padStart(8, "0") + fnv1a(key, 0x050c5d1f).toString(16).padStart(8, "0");
@@ -227,9 +230,10 @@ export function buildOgCardModel(site: OgCardSiteInput, post: OgCardPostInput | 
   const fonts = FONT_FAMILIES[fontId] ?? FONT_FAMILIES["geist-sans"];
   const mono = fonts.heading === "Geist Mono";
 
-  const title = clean(post ? post.title : site.name, 160) || site.name;
+  const indexMeta = blogIndexMeta(site);
+  const title = clean(post ? post.title : indexMeta.title, 160) || site.name;
   const description = clean(
-    post ? post.seo_description || post.excerpt : site.default_seo_description || site.description,
+    post ? post.seo_description || post.excerpt : indexMeta.description,
     220,
   );
   const titleSize = ogTitleSize(title, mono);

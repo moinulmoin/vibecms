@@ -9,7 +9,7 @@
     "preview": "astro preview",
     "typecheck": "astro check && tsc --noEmit",
     "lint": "astro check",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config vitest.render.config.ts",
     "cf-typegen": "wrangler types",
     "postinstall": "pnpm run cf-typegen"
   },
