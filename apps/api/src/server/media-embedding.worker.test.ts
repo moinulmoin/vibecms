@@ -37,8 +37,15 @@ describe('public media embedding', () => {
     expect(response.headers.get('strict-transport-security')).toContain('max-age=')
   })
 
+  it('answers a HEAD for the image with the same embedding policy', async () => {
+    const response = await app.fetch(new Request(`https://app.basedui.dev/media-assets/${assetId}`, { method: 'HEAD' }), env)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('cross-origin')
+  })
+
   it('keeps the same-origin resource policy on every other route', async () => {
-    for (const path of ['/api/health/live', '/api/dashboard/context', '/.well-known/mcp/server-card.json', '/api/v1/site']) {
+    for (const path of ['/api/health/live', '/api/dashboard/context', '/.well-known/mcp/server-card.json', '/api/v1/site', `/media-assets/${assetId}/extra`, '/media-assets/']) {
       const response = await get(path)
       expect(response.headers.get('cross-origin-resource-policy'), path).toBe('same-origin')
       expect(response.headers.get('cross-origin-opener-policy'), path).toBe('same-origin')
