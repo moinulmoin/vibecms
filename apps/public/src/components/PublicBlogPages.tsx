@@ -280,6 +280,7 @@ export function PublicBlogPostView({ data, highlighter = null }: { data: PublicP
   const renderResult = renderRichContent(post.content_markdown, {
     presetId,
     pageTitle: post.title,
+    coverAssetId: post.cover_asset_id,
     resolveImage: resolveResponsiveMediaSource,
     highlighter,
     postBasePath: basePath || undefined,

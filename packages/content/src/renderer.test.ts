@@ -182,6 +182,43 @@ describe("h1 downgrade", () => {
     expect(html).toMatch(/<h2[^>]*id="h-top-heading"/);
   });
 
+  describe("leading cover image (the page already shows it as the hero)", () => {
+    const opts = { pageTitle: "My Article", coverAssetId: "cover-1" };
+    const imgs = (html: string) => [...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+
+    it("drops a body that opens with the cover, on the app host or root-relative", () => {
+      for (const src of ["/media-assets/cover-1", "https://app.vibecms.dev/media-assets/cover-1"]) {
+        const html = renderRichContentToHtml(`# My Article\n\n![Cover](<${src}>)\n\nParagraph`, opts);
+        expect(imgs(html)).toEqual([]);
+        expect(html).toContain("Paragraph");
+      }
+    });
+
+    it("keeps a body that opens with a different image", () => {
+      const html = renderRichContentToHtml("# My Article\n\n![Chart](/media-assets/chart-2)\n\nParagraph", opts);
+      expect(imgs(html)).toEqual(["/media-assets/chart-2"]);
+    });
+
+    it("keeps the cover when it appears later in the body, dropping only a leading copy", () => {
+      const later = renderRichContentToHtml("# My Article\n\nIntro\n\n![Cover](/media-assets/cover-1)", opts);
+      expect(imgs(later)).toEqual(["/media-assets/cover-1"]);
+      const both = renderRichContentToHtml(
+        "![Cover](/media-assets/cover-1)\n\nIntro\n\n![Cover again](/media-assets/cover-1)",
+        opts,
+      );
+      expect(imgs(both)).toEqual(["/media-assets/cover-1"]);
+    });
+
+    it("keeps the cover in feeds, which have no hero", () => {
+      const html = renderRichContentToHtml("# My Article\n\n![Cover](/media-assets/cover-1)\n\nParagraph", {
+        ...opts,
+        target: "feed",
+        baseUrl: "https://blog.example.com/my-article",
+      });
+      expect(imgs(html)).toEqual(["https://blog.example.com/media-assets/cover-1"]);
+    });
+  });
+
   it("removes exact-matching leading H1 when pageTitle is supplied", () => {
     const html = renderRichContentToHtml("# My Article\n\nParagraph", { pageTitle: "My Article" });
     expect(html).not.toContain("<h1");

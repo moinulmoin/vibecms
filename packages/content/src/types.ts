@@ -77,6 +77,12 @@ export interface RenderOpts {
    */
   readonly pageTitle?: string;
   /**
+   * Web pages only: the post's cover asset, which the page shell already
+   * shows as the hero. A body that opens (after a removed title H1) with an
+   * image of this same asset renders without it; later copies stay.
+   */
+  readonly coverAssetId?: string | null;
+  /**
    * Resolves safe presentation attributes for an image source. Public delivery
    * uses this for bounded responsive media variants; previews may omit it.
    */

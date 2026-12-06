@@ -192,6 +192,44 @@ export function seoMarkdownTreeWithoutTitleH1(tree: SeoMarkdownTree, pageTitle: 
   return children.length === tree.children.length ? tree : { type: "root", children: children as unknown as SeoMarkdownTree["children"] };
 }
 
+/** The asset id of a `/media-assets/<id>` URL, root-relative or on any http(s) host. */
+function mediaAssetIdOf(src: unknown): string | null {
+  if (typeof src !== "string") return null;
+  let url: URL;
+  try {
+    url = new URL(src, "https://relative.invalid");
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const match = /^\/media-assets\/([^/]+)$/.exec(url.pathname);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Drops the body's opening image when it is the post's cover, which the page
+ * shell already shows as the hero: either a bare image or a paragraph holding
+ * only that image. Only the first meaningful root child is considered.
+ */
+function rehypeRemoveLeadingCover(opts: { readonly coverAssetId: string }): (tree: UnistNode) => void {
+  return (tree) => {
+    const children = (tree as unknown as HRoot).children;
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i]!;
+      if (isBlankTxt(child)) continue;
+      const parts = isElTag(child, "p") ? child.children.filter((n) => !isBlankTxt(n)) : [child];
+      const only = parts.length === 1 ? parts[0]! : null;
+      if (only && isElTag(only, "img") && mediaAssetIdOf(only.properties.src) === opts.coverAssetId) children.splice(i, 1);
+      break;
+    }
+  };
+}
+
 function rehypeDowngradeH1(): (tree: UnistNode) => void {
   return (tree) => {
     const root = tree as unknown as HRoot;
@@ -1989,6 +2027,10 @@ export function renderRichContent(markdown: string, opts?: RenderOpts): RenderRe
 
   if (opts?.pageTitle) {
     pipeline.use(rehypeRemoveTitleH1, { pageTitle: opts.pageTitle });
+  }
+
+  if (target === "web" && opts?.coverAssetId) {
+    pipeline.use(rehypeRemoveLeadingCover, { coverAssetId: opts.coverAssetId });
   }
 
   if (opts?.resolveImage) {
