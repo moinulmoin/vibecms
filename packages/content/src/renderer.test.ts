@@ -207,6 +207,9 @@ describe("h1 downgrade", () => {
       );
       expect(imgs(figure)).toEqual([]);
       expect(figure).toContain("Credit");
+      const prose = renderRichContentToHtml("# My Article\n\n![Cover](/media-assets/cover-1) Keep this prose.", opts);
+      expect(imgs(prose)).toEqual([]);
+      expect(prose).toContain("Keep this prose.");
       const commented = renderRichContentToHtml("# My Article\n\n<!-- photo -->\n\n![Cover](/media-assets/cover-1)\n\nParagraph", opts);
       expect(imgs(commented)).toEqual([]);
     });
