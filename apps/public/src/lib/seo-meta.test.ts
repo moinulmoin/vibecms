@@ -131,4 +131,17 @@ describe('social image metadata', () => {
     const jsonLd = JSON.parse(head.scripts[0]!.children) as { author: { '@type': string; name: string } }
     expect(jsonLd.author).toEqual({ '@type': 'Person', name: 'Ada Lovelace' })
   })
+
+  it('falls back to the publication as the JSON-LD author when the byline is the site name', () => {
+    const head = buildPostHeadContent({
+      post,
+      site: { ...site, byline_name: 'Example Blog' },
+      canonicalUrl: '/a-useful-article',
+      origin: 'https://blog.example.com',
+      indexable: true,
+      generatedCards: true,
+    })
+    const jsonLd = JSON.parse(head.scripts[0]!.children) as { author: { '@type': string; name: string } }
+    expect(jsonLd.author).toEqual({ '@type': 'Organization', name: 'Example Blog' })
+  })
 })

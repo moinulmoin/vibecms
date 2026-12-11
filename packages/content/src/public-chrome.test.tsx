@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { PublicPageChrome } from './public-chrome'
+import { PublicPageChrome, SubscribeBlock } from './public-chrome'
 
 describe('PublicPageChrome heading semantics', () => {
   it('uses the site name as the homepage h1 without changing the brand link', () => {
@@ -42,6 +42,46 @@ describe('PublicPageChrome heading semantics', () => {
 describe('SubscribeBlock settings', () => {
   it('uses custom copy when newsletter settings are provided', () => {
     const html = renderToStaticMarkup(
+      <SubscribeBlock
+        siteSlug="example"
+        variant="footer"
+        settings={{
+          enabled: true,
+          heading: 'Stay in the loop',
+          subtext: 'One note when something ships.',
+          buttonLabel: 'Join list',
+        }}
+      />,
+    )
+    expect(html).toContain('Stay in the loop')
+    expect(html).toContain('One note when something ships.')
+    expect(html).toContain('Join list')
+  })
+
+  it('shows the SEO and AI search signup copy when the component has no custom copy', () => {
+    const html = renderToStaticMarkup(<SubscribeBlock siteSlug="example" variant="footer" />)
+    expect(html).toContain('SEO and AI search, in plain words')
+    expect(html).toContain('One short email when Google or the AI tools change something that affects your site. Leave your email.')
+  })
+
+  it('keeps the email box off public pages while sending is not live', () => {
+    const html = renderToStaticMarkup(
+      <PublicPageChrome
+        siteName="Example publication"
+        homeHref="/"
+        presetId="minimal"
+        subscribeVariant="footer"
+        subscribeSiteSlug="example"
+        subscribeSettings={{ enabled: true, heading: 'Stay in the loop' }}
+      >
+        <p>Latest posts</p>
+      </PublicPageChrome>,
+    )
+    expect(html).not.toContain('vc-subscribe-form')
+  })
+
+  it('keeps a signup form the owner connected to an external service', () => {
+    const html = renderToStaticMarkup(
       <PublicPageChrome
         siteName="Example publication"
         homeHref="/"
@@ -50,17 +90,13 @@ describe('SubscribeBlock settings', () => {
         subscribeSiteSlug="example"
         subscribeSettings={{
           enabled: true,
-          heading: 'Stay in the loop',
-          subtext: 'One note when something ships.',
-          buttonLabel: 'Join list',
+          externalForm: { action: 'https://buttondown.com/api/emails/embed-subscribe/example', emailField: 'email' },
         }}
       >
         <p>Latest posts</p>
       </PublicPageChrome>,
     )
-    expect(html).toContain('Stay in the loop')
-    expect(html).toContain('One note when something ships.')
-    expect(html).toContain('Join list')
+    expect(html).toContain('vc-subscribe-form')
   })
 
   it('omits the form when newsletter settings disable it', () => {

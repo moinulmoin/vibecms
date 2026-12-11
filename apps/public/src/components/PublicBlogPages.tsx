@@ -15,6 +15,7 @@ import type {
   PublicPostLoaderData,
 } from "../server/public-blog";
 import { reportAbuseHref, showsPublishedWith } from "../server/public-blog-data";
+import { hasRealByline } from "../lib/byline";
 import { readingTimeMinutes } from "../lib/reading-time";
 import { shouldShowUpdatedDate } from "../lib/seo-meta";
 import {
@@ -268,9 +269,9 @@ function adjacent(basePath: string, post: PublicPostLoaderData["newer"]) {
   return post ? { title: post.title, href: `${basePath}/${post.slug}`, publishedAt: post.publishedAt ?? null } : null;
 }
 
-/** Public author line: the owner's public name; the blog's logo when the blog itself is the author. */
-function postAuthor(data: PublicPostLoaderData, logoUrl: string | null): ArticleAuthor {
-  return { ...data.byline, imageUrl: data.byline.name === data.site.name ? logoUrl : null };
+/** Public author line for a real person's name only; null hides the author block. */
+function postAuthor(data: PublicPostLoaderData): ArticleAuthor | null {
+  return hasRealByline(data.site) ? { name: data.byline.name } : null;
 }
 
 export function PublicBlogPostView({ data, highlighter = null }: { data: PublicPostLoaderData; highlighter?: CodeHighlighter | null }) {
@@ -342,7 +343,7 @@ export function PublicBlogPostView({ data, highlighter = null }: { data: PublicP
         tags={parseTags(post.tags_json)}
         basePath={basePath}
         theme={theme}
-        author={postAuthor(data, logoUrl)}
+        author={postAuthor(data)}
         actions={{
           markdownUrl: new URL(`${basePath}/${post.slug}.md`, data.origin).href,
           shareUrl: new URL(data.canonicalUrl, data.origin).href,

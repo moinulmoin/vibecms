@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PublicPostLoaderData } from "./server/public-blog";
 import type { SiteRow } from "./server/public-blog-data";
 import { PublicBlogPostView } from "./components/PublicBlogPages";
+import { resolvePublicByline } from "./lib/byline";
 
 const site = {
   id: "site-1",
@@ -91,5 +92,39 @@ describe("published post with a cover", () => {
     expect(sources.filter((source) => source === "/media-assets/cover-1")).toHaveLength(2);
     expect(markup).not.toContain("app.vibecms.dev/media-assets/cover-1");
     expect(markup).toContain("A post.");
+  });
+});
+
+describe("article author line", () => {
+  const renderWithByline = (byline_name: string | null) => {
+    const siteWithByline = { ...site, byline_name };
+    return renderToStaticMarkup(
+      createElement(PublicBlogPostView, {
+        data: {
+          site: siteWithByline,
+          post,
+          basePath: "",
+          canonicalUrl: "/hello",
+          origin: "https://site-1.basedui.dev",
+          indexable: true,
+          cacheTags: [],
+          sidebar: { recent: [], tags: [] },
+          byline: resolvePublicByline(siteWithByline, post),
+        } satisfies PublicPostLoaderData,
+      }),
+    );
+  };
+
+  it("renders no author block or avatar when no real person is named", () => {
+    const markup = renderWithByline(null);
+    expect(markup).not.toMatch(/class="[^"]*authorLine/);
+    expect(markup).not.toMatch(/class="[^"]*avatar/);
+    expect(markup).toContain("min read");
+  });
+
+  it("renders the author block for a real person's name", () => {
+    const markup = renderWithByline("Ada Lovelace");
+    expect(markup).toMatch(/class="[^"]*authorLine/);
+    expect(markup).toContain("Ada Lovelace");
   });
 });
