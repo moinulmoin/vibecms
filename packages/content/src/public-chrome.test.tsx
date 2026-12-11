@@ -64,6 +64,23 @@ describe('SubscribeBlock settings', () => {
     expect(html).toContain('One short email when Google or the AI tools change something that affects your site. Leave your email.')
   })
 
+  it('replaces the stored onboarding defaults with the signup copy', () => {
+    const html = renderToStaticMarkup(
+      <SubscribeBlock
+        siteSlug="example"
+        variant="footer"
+        settings={{
+          enabled: true,
+          heading: 'Get new posts by email',
+          subtext: "Leave your email and you'll hear from us when new-post emails start.",
+        }}
+      />,
+    )
+    expect(html).not.toContain('Get new posts by email')
+    expect(html).toContain('SEO and AI search, in plain words')
+    expect(html).toContain('One short email when Google or the AI tools change something that affects your site. Leave your email.')
+  })
+
   it('keeps the email box off public pages while sending is not live', () => {
     const html = renderToStaticMarkup(
       <PublicPageChrome
