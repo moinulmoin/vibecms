@@ -26,6 +26,10 @@ export function resolveBylineName(site: BylineSiteInput): string {
   return site.byline_name?.trim().slice(0, BYLINE_NAME_MAX_LENGTH) || site.name;
 }
 
+export function hasRealByline(site: BylineSiteInput): boolean {
+  return resolveBylineName(site) !== site.name;
+}
+
 export function resolvePublicByline(site: BylineSiteInput, _post: BylinePostInput | null): PublicByline {
   return { name: resolveBylineName(site) };
 }

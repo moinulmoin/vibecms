@@ -19,8 +19,17 @@ import subscribeStyles from "./subscribe-form.module.css";
    subscribe-consent module, which re-exports these display strings). Bumping
    consent language there means new subscribers get stamped with the new
    version. */
-export const SUBSCRIBE_HEADING = "Get new posts by email";
+/**
+ * Off until blog email signup sends mail: the built-in box collects addresses
+ * and sends nothing, so public pages hide it. An owner's connected external
+ * signup form still renders.
+ */
+export const BLOG_EMAIL_SIGNUP_ENABLED = false;
+export const SUBSCRIBE_HEADING = "SEO and AI search, in plain words";
 export const SUBSCRIBE_SUBTEXT =
+  "One short email when Google or the AI tools change something that affects your site. Leave your email.";
+const LEGACY_SUBSCRIBE_HEADING = "Get new posts by email";
+const LEGACY_SUBSCRIBE_SUBTEXT =
   "Leave your email and you'll hear from us when new-post emails start.";
 export const SUBSCRIBE_BUTTON = "Notify me";
 export const SUBSCRIBE_SUCCESS =
@@ -55,9 +64,10 @@ export function SubscribeBlock({
   const externalForm = settings?.externalForm;
   // Existing sites persist the waitlist defaults, so treat those values as
   // defaults in external mode while preserving any customized copy.
-  const subtext = externalForm && (!settings?.subtext || settings.subtext === SUBSCRIBE_SUBTEXT)
+  const heading = settings?.heading && (externalForm || settings.heading !== LEGACY_SUBSCRIBE_HEADING) ? settings.heading : SUBSCRIBE_HEADING;
+  const subtext = externalForm && (!settings?.subtext || settings.subtext === SUBSCRIBE_SUBTEXT || settings.subtext === LEGACY_SUBSCRIBE_SUBTEXT)
     ? "New posts straight to your inbox. Unsubscribe anytime."
-    : settings?.subtext || SUBSCRIBE_SUBTEXT;
+    : settings?.subtext && settings.subtext !== LEGACY_SUBSCRIBE_SUBTEXT ? settings.subtext : SUBSCRIBE_SUBTEXT;
   const buttonLabel = externalForm && (!settings?.buttonLabel || settings.buttonLabel === SUBSCRIBE_BUTTON)
     ? "Subscribe"
     : settings?.buttonLabel || SUBSCRIBE_BUTTON;
@@ -72,7 +82,7 @@ export function SubscribeBlock({
       noValidate={externalForm ? undefined : true}
       onSubmit={inert ? (event) => event.preventDefault() : undefined}
     >
-      <p className={subscribeStyles.heading}>{settings?.heading || SUBSCRIBE_HEADING}</p>
+      <p className={subscribeStyles.heading}>{heading}</p>
       <p className={subscribeStyles.subtext}>{subtext}</p>
       {!externalForm ? (
         <div className={subscribeStyles.honeypot} aria-hidden="true">
@@ -281,7 +291,8 @@ export function PublicPageChrome({
   const themeAttrs = theme ? resolveSiteTheme(theme, presetId) : undefined;
   const template = templateAttributes(presetId, theme);
   const hasSidebar = template["data-vc-chrome"] === "sidebar";
-  const subscribe = subscribeVariant ? (
+  const showSubscribe = BLOG_EMAIL_SIGNUP_ENABLED || Boolean(subscribeSettings?.externalForm);
+  const subscribe = subscribeVariant && showSubscribe ? (
     <SubscribeBlock siteSlug={subscribeSiteSlug} variant={subscribeVariant} settings={subscribeSettings} />
   ) : null;
   const brand = (

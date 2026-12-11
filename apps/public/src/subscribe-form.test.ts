@@ -5,6 +5,7 @@ import type { PublicPostLoaderData } from "./server/public-blog";
 import type { SiteRow } from "./server/public-blog-data";
 import { PublicBlogPostView, PublicShell } from "./components/PublicBlogPages";
 import { SUBSCRIBE_CONSENT_TEXT } from "./lib/subscribe-consent";
+import { SubscribeBlock } from "@vc/content/public-chrome";
 
 type SubmitListener = (event: { target: unknown; preventDefault: () => void }) => void;
 
@@ -259,28 +260,9 @@ const post = {
 
 describe("subscribe form rendered-control contract", () => {
   it("keeps labeled email controls, hidden honeypots, and submit boundaries in footer and end placements", () => {
-    const footer = renderToStaticMarkup(
-      createElement(PublicShell, { site, basePath: "", indexable: true, children: createElement("div") }),
-    );
-    const end = renderToStaticMarkup(
-      createElement(PublicBlogPostView, {
-        data: {
-          site,
-          post,
-          basePath: "",
-          canonicalUrl: "/hello",
-          origin: "https://site-1.basedui.dev",
-          indexable: true,
-          cacheTags: [],
-          sidebar: { recent: [], tags: [] },
-          byline: { name: "Site One" },
-        } satisfies PublicPostLoaderData,
-      }),
-    );
-
     for (const [markup, id] of [
-      [footer, "email-footer-site-1"],
-      [end, "email-end-site-1"],
+      [renderToStaticMarkup(createElement(SubscribeBlock, { siteSlug: "site-1", variant: "footer" })), "email-footer-site-1"],
+      [renderToStaticMarkup(createElement(SubscribeBlock, { siteSlug: "site-1", variant: "end" })), "email-end-site-1"],
     ] as const) {
       expect(markup).toContain("vc-subscribe-form");
       expect(markup).toContain(`for="${id}"`);
@@ -293,24 +275,8 @@ describe("subscribe form rendered-control contract", () => {
   });
 
   it("renders the shared subscriber consent copy in both placements", () => {
-    const footer = renderToStaticMarkup(
-      createElement(PublicShell, { site, basePath: "", indexable: true, children: createElement("div") }),
-    );
-    const end = renderToStaticMarkup(
-      createElement(PublicBlogPostView, {
-        data: {
-          site,
-          post,
-          basePath: "",
-          canonicalUrl: "/hello",
-          origin: "https://site-1.basedui.dev",
-          indexable: true,
-          cacheTags: [],
-          sidebar: { recent: [], tags: [] },
-          byline: { name: "Site One" },
-        } satisfies PublicPostLoaderData,
-      }),
-    );
+    const footer = renderToStaticMarkup(createElement(SubscribeBlock, { siteSlug: "site-1", variant: "footer" }));
+    const end = renderToStaticMarkup(createElement(SubscribeBlock, { siteSlug: "site-1", variant: "end" }));
 
     // The exact consent text the subscriber agrees to (and that the API stamps
     // with a version) must be visible in the widget for both placements.
@@ -450,7 +416,7 @@ describe("article masthead navigation", () => {
   });
 });
 
-describe("subscription callout copy and consent", () => {
+describe("email signup stays off on public pages", () => {
   const footerMarkup = renderToStaticMarkup(
     createElement(PublicShell, { site, basePath: "", indexable: true, children: createElement("div") }),
   );
@@ -470,11 +436,10 @@ describe("subscription callout copy and consent", () => {
     }),
   );
 
-  const visibleTextMarkup = (markup: string) => markup.replaceAll("&#x27;", "'");
-
-  it("renders the exact success message and consent copy in both placements", () => {
-    for (const markup of [footerMarkup, endMarkup].map(visibleTextMarkup)) {
-      expect(markup).toContain(SUBSCRIBE_CONSENT_TEXT);
+  it("renders no email box in the footer or at the end of an article", () => {
+    for (const markup of [footerMarkup, endMarkup]) {
+      expect(markup).not.toContain("vc-subscribe-form");
+      expect(markup).not.toContain(SUBSCRIBE_CONSENT_TEXT);
     }
   });
 });

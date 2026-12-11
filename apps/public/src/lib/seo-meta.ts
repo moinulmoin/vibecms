@@ -19,7 +19,7 @@ import {
   ogCardVersion,
   ogImagePath,
 } from './og-card';
-import { resolveBylineName } from './byline';
+import { hasRealByline, resolveBylineName } from './byline';
 
 /** Snake_case subset of a published post row, matching the app-layer PostRow. */
 export interface SeoPostInput {
@@ -194,8 +194,8 @@ export function buildBlogPostingJsonLd(input: {
       '@id': absoluteUrlPath(origin, canonicalUrl),
     },
     publisher: { '@type': 'Organization', name: site.name },
-    // Public byline only (never an account email); unset → the publication.
-    author: site.byline_name?.trim()
+    // Public byline only (never an account email); no real person named → the publication.
+    author: hasRealByline(site)
       ? { '@type': 'Person', name: resolveBylineName(site) }
       : { '@type': 'Organization', name: site.name },
   };
