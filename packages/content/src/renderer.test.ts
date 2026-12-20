@@ -87,16 +87,28 @@ describe("PARITY – golden markup contract", () => {
     expect(html).toContain("nofollow");
   });
 
-  it("same-site absolute links do not carry nofollow when baseUrl matches the site host", () => {
-    const rendered = renderRichContentToHtml(
-      "See [download](https://voicetypr.com/download), [www guide](https://www.voicetypr.com/blog/guide), and [outside](https://other.example/ref).",
-      { baseUrl: "https://voicetypr.com" },
-    );
-    expect(rendered).toContain('<a href="https://voicetypr.com/download">download</a>');
-    expect(rendered).toContain('<a href="https://www.voicetypr.com/blog/guide">www guide</a>');
-    expect(rendered).toContain(
-      '<a href="https://other.example/ref" rel="nofollow noopener noreferrer">outside</a>',
-    );
+  it("same-origin links omit nofollow while cross-origin, scheme, port, and protocol-relative links keep it", () => {
+    const md = [
+      "[download](https://voicetypr.com/download)",
+      "[www](https://www.voicetypr.com/blog/guide)",
+      "[downgrade](http://voicetypr.com/download)",
+      "[port](https://voicetypr.com:8443/download)",
+      "[proto-rel-ext](//evil.example/x)",
+      "[outside](https://other.example/ref)",
+    ].join(" ");
+    const web = renderRichContentToHtml(md, { baseUrl: "https://voicetypr.com" });
+    expect(web).toContain('<a href="https://voicetypr.com/download">download</a>');
+    expect(web).toContain('<a href="https://www.voicetypr.com/blog/guide" rel="nofollow noopener noreferrer">www</a>');
+    expect(web).toContain('<a href="http://voicetypr.com/download" rel="nofollow noopener noreferrer">downgrade</a>');
+    expect(web).toContain('<a href="https://voicetypr.com:8443/download" rel="nofollow noopener noreferrer">port</a>');
+    expect(web).toContain('<a href="//evil.example/x" rel="nofollow noopener noreferrer">proto-rel-ext</a>');
+    expect(web).toContain('<a href="https://other.example/ref" rel="nofollow noopener noreferrer">outside</a>');
+
+    const feed = renderRichContentToHtml("[proto-rel-ext](//evil.example/x)", {
+      target: "feed",
+      baseUrl: "https://voicetypr.com/blog/post",
+    });
+    expect(feed).toContain('<a href="https://evil.example/x" rel="nofollow noopener noreferrer">proto-rel-ext</a>');
   });
 
   it("renderRichContent outline matches the two headings", () => {

@@ -115,32 +115,28 @@ function escRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function normalizeComparableHost(host: string): string {
-  return host.toLowerCase().replace(/^www\./, "");
-}
-
-function parseComparableHost(rawUrl?: string | null): string | null {
+function parseHttpOrigin(rawUrl?: string | null, base?: string): string | null {
   if (!rawUrl) return null;
   try {
-    const parsed = new URL(rawUrl);
+    const parsed = base ? new URL(rawUrl, base) : new URL(rawUrl);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    return normalizeComparableHost(parsed.hostname);
+    return parsed.origin;
   } catch {
     return null;
   }
 }
 
 function rehypeExternalLinks(opts?: { baseUrl?: string }): (tree: UnistNode) => void {
-  const ownHost = parseComparableHost(opts?.baseUrl);
+  const ownOrigin = parseHttpOrigin(opts?.baseUrl);
   return (tree) => {
     const root = tree as unknown as HRoot;
     walkEl(root.children, (el) => {
       if (el.tagName !== "a") return;
       const href = el.properties.href;
-      if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return;
-      if (ownHost) {
-        const targetHost = parseComparableHost(href);
-        if (targetHost && targetHost === ownHost) return;
+      if (typeof href !== "string" || !/^(?:https?:)?\/\//i.test(href)) return;
+      if (ownOrigin) {
+        const targetOrigin = parseHttpOrigin(href, ownOrigin);
+        if (targetOrigin && targetOrigin === ownOrigin) return;
       }
       el.properties.rel = ["nofollow", "noopener", "noreferrer"];
     });
