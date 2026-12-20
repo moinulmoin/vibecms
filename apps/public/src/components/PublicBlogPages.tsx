@@ -280,10 +280,15 @@ export function PublicBlogPostView({ data, highlighter = null }: { data: PublicP
   const presetId = resolvePresetId(site.theme);
   const theme = siteTheme(site);
   const { resolved } = resolvePresentation(presetId, post.presentation);
+  const linkBaseUrl =
+    data.canonicalUrl.startsWith("/preview/") && site.primary_location?.hostname
+      ? `https://${site.primary_location.hostname}`
+      : data.origin || undefined;
   const renderResult = renderRichContent(post.content_markdown, {
     presetId,
     pageTitle: post.title,
     coverAssetId: post.cover_asset_id,
+    baseUrl: linkBaseUrl,
     resolveImage: resolveResponsiveMediaSource,
     highlighter,
     postBasePath: basePath || undefined,

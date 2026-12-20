@@ -115,15 +115,30 @@ function escRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function rehypeExternalLinks(): (tree: UnistNode) => void {
+function parseHttpOrigin(rawUrl?: string | null, base?: string): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = base ? new URL(rawUrl, base) : new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function rehypeExternalLinks(opts?: { baseUrl?: string }): (tree: UnistNode) => void {
+  const ownOrigin = parseHttpOrigin(opts?.baseUrl);
   return (tree) => {
     const root = tree as unknown as HRoot;
     walkEl(root.children, (el) => {
       if (el.tagName !== "a") return;
       const href = el.properties.href;
-      if (typeof href === "string" && /^https?:\/\//i.test(href)) {
-        el.properties.rel = ["nofollow", "noopener", "noreferrer"];
+      if (typeof href !== "string" || !/^(?:https?:)?\/\//i.test(href)) return;
+      if (ownOrigin) {
+        const targetOrigin = parseHttpOrigin(href, ownOrigin);
+        if (targetOrigin && targetOrigin === ownOrigin) return;
       }
+      el.properties.rel = ["nofollow", "noopener", "noreferrer"];
     });
   };
 }
@@ -2062,7 +2077,7 @@ export function renderRichContent(markdown: string, opts?: RenderOpts): RenderRe
     .use(rehypeTocCollector, { outline, warn });
   if (target === "web") pipeline.use(rehypeHeadingAnchors);
   pipeline
-    .use(rehypeExternalLinks)
+    .use(rehypeExternalLinks, { baseUrl: opts?.baseUrl })
     .use(rehypeCaptionedImages)
     .use(rehypeValidateImageAlt, { warn })
     .use(rehypeCallouts, { warn })

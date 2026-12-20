@@ -66,7 +66,10 @@ export interface RenderOpts {
    * relative URLs absolute against `baseUrl`, for RSS `content:encoded`.
    */
   readonly target?: "web" | "feed";
-  /** Absolute URL of the rendered page; required for `target: "feed"`. */
+  /**
+   * Absolute URL or origin of the rendered site/page; required for `target: "feed"`
+   * and used on both targets to keep same-origin links free of `rel="nofollow"`.
+   */
   readonly baseUrl?: string;
   readonly className?: string;
   /**
