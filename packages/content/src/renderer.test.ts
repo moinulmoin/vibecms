@@ -87,6 +87,18 @@ describe("PARITY – golden markup contract", () => {
     expect(html).toContain("nofollow");
   });
 
+  it("same-site absolute links do not carry nofollow when baseUrl matches the site host", () => {
+    const rendered = renderRichContentToHtml(
+      "See [download](https://voicetypr.com/download), [www guide](https://www.voicetypr.com/blog/guide), and [outside](https://other.example/ref).",
+      { baseUrl: "https://voicetypr.com" },
+    );
+    expect(rendered).toContain('<a href="https://voicetypr.com/download">download</a>');
+    expect(rendered).toContain('<a href="https://www.voicetypr.com/blog/guide">www guide</a>');
+    expect(rendered).toContain(
+      '<a href="https://other.example/ref" rel="nofollow noopener noreferrer">outside</a>',
+    );
+  });
+
   it("renderRichContent outline matches the two headings", () => {
     const { outline } = renderRichContent(FIXTURE);
     expect(outline).toEqual([

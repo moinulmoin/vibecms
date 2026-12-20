@@ -115,15 +115,34 @@ function escRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function rehypeExternalLinks(): (tree: UnistNode) => void {
+function normalizeComparableHost(host: string): string {
+  return host.toLowerCase().replace(/^www\./, "");
+}
+
+function parseComparableHost(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return normalizeComparableHost(parsed.hostname);
+  } catch {
+    return null;
+  }
+}
+
+function rehypeExternalLinks(opts?: { baseUrl?: string }): (tree: UnistNode) => void {
+  const ownHost = parseComparableHost(opts?.baseUrl);
   return (tree) => {
     const root = tree as unknown as HRoot;
     walkEl(root.children, (el) => {
       if (el.tagName !== "a") return;
       const href = el.properties.href;
-      if (typeof href === "string" && /^https?:\/\//i.test(href)) {
-        el.properties.rel = ["nofollow", "noopener", "noreferrer"];
+      if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return;
+      if (ownHost) {
+        const targetHost = parseComparableHost(href);
+        if (targetHost && targetHost === ownHost) return;
       }
+      el.properties.rel = ["nofollow", "noopener", "noreferrer"];
     });
   };
 }
@@ -2062,7 +2081,7 @@ export function renderRichContent(markdown: string, opts?: RenderOpts): RenderRe
     .use(rehypeTocCollector, { outline, warn });
   if (target === "web") pipeline.use(rehypeHeadingAnchors);
   pipeline
-    .use(rehypeExternalLinks)
+    .use(rehypeExternalLinks, { baseUrl: opts?.baseUrl })
     .use(rehypeCaptionedImages)
     .use(rehypeValidateImageAlt, { warn })
     .use(rehypeCallouts, { warn })

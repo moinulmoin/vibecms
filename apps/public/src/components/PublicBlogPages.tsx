@@ -284,6 +284,7 @@ export function PublicBlogPostView({ data, highlighter = null }: { data: PublicP
     presetId,
     pageTitle: post.title,
     coverAssetId: post.cover_asset_id,
+    baseUrl: data.origin || undefined,
     resolveImage: resolveResponsiveMediaSource,
     highlighter,
     postBasePath: basePath || undefined,
